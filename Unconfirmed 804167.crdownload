@@ -1,0 +1,211 @@
+import streamlit as st
+from datetime import datetime
+import qrcode
+import io
+
+# ==========================
+# Konfigurasi Halaman
+# ==========================
+st.set_page_config(
+    page_title="Smart Parking",
+    page_icon="🚗",
+    layout="wide"
+)
+
+# ==========================
+# CSS
+# ==========================
+st.markdown("""
+<style>
+.main{
+    background-color:#F4F6F9;
+}
+
+.title{
+    text-align:center;
+    color:#0066CC;
+    font-size:38px;
+    font-weight:bold;
+}
+
+.subtitle{
+    text-align:center;
+    color:gray;
+}
+
+.block{
+    background:white;
+    padding:20px;
+    border-radius:15px;
+    box-shadow:0 3px 10px rgba(0,0,0,.15);
+}
+</style>
+""", unsafe_allow_html=True)
+
+# ==========================
+# Header
+# ==========================
+st.markdown("<div class='title'>🚗 SMART PARKING SYSTEM</div>", unsafe_allow_html=True)
+st.markdown("<div class='subtitle'>Sistem Kalkulator Parkir Berbasis Streamlit</div>", unsafe_allow_html=True)
+
+st.divider()
+
+# ==========================
+# Dashboard
+# ==========================
+a, b, c = st.columns(3)
+
+a.metric("📅 Tanggal", datetime.now().strftime("%d-%m-%Y"))
+b.metric("🕒 Jam", datetime.now().strftime("%H:%M"))
+c.metric("🚘 Status", "Aktif")
+
+st.write("")
+
+# ==========================
+# Layout
+# ==========================
+kiri, kanan = st.columns([2,1])
+
+with kiri:
+
+    st.subheader("📋 Input Data Parkir")
+
+    jenis = st.selectbox(
+        "Jenis Kendaraan",
+        ["Motor","Mobil","Bus","Truk"]
+    )
+
+    gate_masuk = st.selectbox(
+        "Gate Masuk",
+        ["Gate A","Gate B","Gate C"]
+    )
+
+    gate_keluar = st.selectbox(
+        "Gate Keluar",
+        ["Gate A","Gate B","Gate C"]
+    )
+
+    masuk = st.time_input("Jam Masuk")
+
+    keluar = st.time_input("Jam Keluar")
+
+    pembayaran = st.selectbox(
+        "Metode Pembayaran",
+        ["Tunai","QRIS","E-Wallet","Kartu Debit"]
+    )
+
+    proses = st.button("💰 Hitung Biaya", use_container_width=True)
+
+with kanan:
+
+    st.subheader("💵 Tarif Parkir")
+
+    st.metric("Motor","Rp3.000/Jam")
+    st.metric("Mobil","Rp5.000/Jam")
+    st.metric("Bus","Rp10.000/Jam")
+    st.metric("Truk","Rp12.000/Jam")
+
+# ==========================
+# Tarif
+# ==========================
+tarif = {
+    "Motor":3000,
+    "Mobil":5000,
+    "Bus":10000,
+    "Truk":12000
+}
+
+# ==========================
+# Proses
+# ==========================
+if proses:
+
+    masuk_dt = datetime.combine(datetime.today(), masuk)
+    keluar_dt = datetime.combine(datetime.today(), keluar)
+
+    if keluar_dt < masuk_dt:
+        keluar_dt = keluar_dt.replace(day=keluar_dt.day + 1)
+
+    durasi = keluar_dt - masuk_dt
+
+    jam = durasi.seconds // 3600
+
+    if durasi.seconds % 3600 != 0:
+        jam += 1
+
+    if jam == 0:
+        jam = 1
+
+    total = tarif[jenis] * jam
+
+    st.success("✅ Perhitungan Berhasil")
+
+    x, y, z = st.columns(3)
+
+    x.metric("⏱ Lama Parkir", f"{jam} Jam")
+    y.metric("💵 Tarif/Jam", f"Rp {tarif[jenis]:,}")
+    z.metric("💰 Total", f"Rp {total:,}")
+
+    st.divider()
+
+    st.subheader("🧾 Ringkasan Transaksi")
+
+    st.info(f"""
+Tanggal              : {datetime.now().strftime('%d-%m-%Y')}
+
+Jenis Kendaraan      : {jenis}
+
+Gate Masuk           : {gate_masuk}
+
+Gate Keluar          : {gate_keluar}
+
+Jam Masuk            : {masuk}
+
+Jam Keluar           : {keluar}
+
+Durasi Parkir        : {jam} Jam
+
+Metode Pembayaran    : {pembayaran}
+
+Status               : Lunas
+
+Total Bayar          : Rp {total:,}
+""")
+
+    data_qr = f"""
+SMART PARKING
+
+Tanggal : {datetime.now().strftime('%d-%m-%Y')}
+
+Jenis Kendaraan : {jenis}
+
+Gate Masuk : {gate_masuk}
+
+Gate Keluar : {gate_keluar}
+
+Jam Masuk : {masuk}
+
+Jam Keluar : {keluar}
+
+Durasi : {jam} Jam
+
+Pembayaran : {pembayaran}
+
+Total : Rp {total:,}
+"""
+
+    qr = qrcode.make(data_qr)
+
+    buffer = io.BytesIO()
+
+    qr.save(buffer, format="PNG")
+
+    st.image(buffer, width=220, caption="QR Code Transaksi")
+
+    st.download_button(
+        "⬇ Download QR Code",
+        buffer.getvalue(),
+        "QR_Parkir.png",
+        "image/png",
+        use_container_width=True
+    )
